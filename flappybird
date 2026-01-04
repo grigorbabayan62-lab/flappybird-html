@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flappy Bird</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { width: 100%; height: 100vh; overflow: hidden; font-family: 'Arial Black', sans-serif; display: flex; justify-content: center; align-items: center; background: #222; }
+        
+        #gameContainer {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            max-width: 400px;
+            max-height: 600px;
+            background: #70c5ce;
+            border: 4px solid #000;
+            overflow: hidden;
+            display: none;
+        }
+
+        #bird {
+            position: absolute;
+            width: 38px;
+            height: 26px;
+            left: 50px;
+            top: 250px;
+            background: #f7d308;
+            border-radius: 50% 50% 50% 40%;
+            border: 2px solid #000;
+            z-index: 10;
+        }
+
+        #bird::before { content: ''; position: absolute; right: -8px; top: 10px; width: 12px; height: 10px; background: #f75d10; border: 2px solid #000; border-radius: 4px; }
+        #bird::after { content: ''; position: absolute; left: 20px; top: 4px; width: 8px; height: 8px; background: #fff; border: 2px solid #000; border-radius: 50%; }
+
+        .pipe {
+            position: absolute;
+            width: 60px;
+            background: #73bf2e;
+            border: 3px solid #000;
+            z-index: 5;
+        }
+
+        #ground {
+            position: absolute;
+            bottom: 0;
+            width: 200%;
+            height: 80px;
+            background: #ded895;
+            border-top: 4px solid #543847;
+            z-index: 15;
+        }
+
+        #score {
+            position: absolute;
+            top: 20px;
+            width: 100%;
+            text-align: center;
+            font-size: 50px;
+            color: white;
+            text-shadow: 3px 3px 0 #000;
+            z-index: 20;
+        }
+
+        #menuScreen {
+            position: fixed;
+            text-align: center;
+            color: white;
+            z-index: 100;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: #222;
+        }
+
+        .btn {
+            padding: 15px 40px;
+            font-size: 24px;
+            background: #e86101;
+            color: white;
+            border: 4px solid #000;
+            cursor: pointer;
+            margin-top: 20px;
+        }
+
+        @media (max-width: 600px) {
+            #gameContainer {
+                width: 100vw;
+                height: 100vh;
+                max-width: 100%;
+                max-height: 100%;
+                border: none;
+            }
+            
+            #score {
+                font-size: 40px;
+            }
+            
+            .btn {
+                padding: 12px 30px;
+                font-size: 18px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="menuScreen">
+        <h1 style="font-size: 60px; text-shadow: 4px 4px 0 #000;">FLAPPY BIRD</h1>
+        <button class="btn" onclick="startGame()">JOUER</button>
+    </div>
+
+    <div id="gameContainer">
+        <div id="score">0</div>
+        <div id="bird"></div>
+        <div id="ground"></div>
+    </div>
+
+    <script>
+        const container = document.getElementById('gameContainer');
+        const bird = document.getElementById('bird');
+        const scoreElement = document.getElementById('score');
+        const menu = document.getElementById('menuScreen');
+
+        let birdY = 250;
+        let velocity = 0;
+        let gravity = 0.25;
+        let isGameOver = false;
+        let score = 0;
+        let pipes = [];
+
+        function startGame() {
+            menu.style.display = 'none';
+            container.style.display = 'block';
+            resetGame();
+            requestAnimationFrame(update);
+        }
+
+        function resetGame() {
+            birdY = 250;
+            velocity = 0;
+            score = 0;
+            isGameOver = false;
+            pipes.forEach(p => { p.top.remove(); p.bottom.remove(); });
+            pipes = [];
+            scoreElement.innerText = "0";
+            createPipe();
+        }
+
+        function createPipe() {
+            const gap = 160;
+            const minHeight = 80;
+            const maxHeight = 400;
+            const topHeight = Math.random() * (maxHeight - gap - minHeight) + minHeight;
+            
+            const topPipe = document.createElement('div');
+            topPipe.className = 'pipe';
+            topPipe.style.height = topHeight + 'px';
+            topPipe.style.top = '0';
+            topPipe.style.left = '400px';
+
+            const bottomPipe = document.createElement('div');
+            bottomPipe.className = 'pipe';
+            bottomPipe.style.height = (600 - topHeight - gap - 80) + 'px';
+            bottomPipe.style.bottom = '80px';
+            bottomPipe.style.left = '400px';
+
+            container.appendChild(topPipe);
+            container.appendChild(bottomPipe);
+            pipes.push({ top: topPipe, bottom: bottomPipe, x: 400, passed: false });
+        }
+
+        function update() {
+            if (isGameOver) return;
+
+            velocity += gravity;
+            birdY += velocity;
+            bird.style.top = birdY + 'px';
+            bird.style.transform = `rotate(${Math.min(velocity * 4, 90)}deg)`;
+
+            // Collision Sol / Plafond
+            if (birdY > 560 || birdY < 0) endGame();
+
+            pipes.forEach((pipe, index) => {
+                pipe.x -= 2.5;
+                pipe.top.style.left = pipe.x + 'px';
+                pipe.bottom.style.left = pipe.x + 'px';
+
+                // Score
+                if (!pipe.passed && pipe.x < 50) {
+                    score += 50;
+                    scoreElement.innerText = score;
+                    pipe.passed = true;
+                    createPipe();
+                }
+
+                // Collision Tuyaux
+                if (pipe.x < 88 && pipe.x > 10) {
+                    const birdTop = birdY;
+                    const birdBottom = birdY + 26;
+                    const pipeTopLimit = parseFloat(pipe.top.style.height);
+                    const pipeBottomLimit = 600 - parseFloat(pipe.bottom.style.height) - 80;
+
+                    if (birdTop < pipeTopLimit || birdBottom > pipeBottomLimit) {
+                        endGame();
+                    }
+                }
+
+                // Nettoyage
+                if (pipe.x < -60) {
+                    pipe.top.remove();
+                    pipe.bottom.remove();
+                    pipes.splice(index, 1);
+                }
+            });
+
+            requestAnimationFrame(update);
+        }
+
+        function endGame() {
+            isGameOver = true;
+            const finalScore = score;
+            menu.style.display = 'flex';
+            container.style.display = 'none';
+            menu.innerHTML = `
+                <div style="text-align: center;">
+                    <h1 style="font-size: 60px; text-shadow: 4px 4px 0 #000; margin-bottom: 20px;">GAME OVER</h1>
+                    <p style="font-size: 40px; margin-bottom: 30px; text-shadow: 2px 2px 0 #000;">Score: ${finalScore}</p>
+                    <button class="btn" onclick="location.reload()">REJOUER</button>
+                    <button class="btn" onclick="goToMenu()">MENU</button>
+                </div>
+            `;
+        }
+
+        function goToMenu() {
+            location.reload();
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space') velocity = -5.5;
+        });
+
+        window.addEventListener('touchstart', () => velocity = -5.5);
+        window.addEventListener('click', () => velocity = -5.5);
+    </script>
+</body>
+</html>
